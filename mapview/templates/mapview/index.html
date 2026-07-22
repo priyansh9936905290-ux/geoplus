@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoPulse — Real-Time Telemetry & Fleet Intelligence Platform</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome & Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        /* Modern Color Palette Variables & Dynamic Themes */
+        :root {
+            --bg-dark: #070a12;
+            --bg-card: rgba(15, 23, 42, 0.78);
+            --bg-card-hover: rgba(30, 41, 59, 0.88);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-emerald: #10b981;
+            --accent-purple: #8b5cf6;
+            --accent-pink: #ec4899;
+            --accent-amber: #f59e0b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --glow-primary: rgba(6, 182, 212, 0.35);
+        }
+
+        /* Tactical Theme */
+        body.theme-tactical {
+            --bg-dark: #091310;
+            --bg-card: rgba(12, 29, 23, 0.82);
+            --bg-card-hover: rgba(20, 45, 36, 0.9);
+            --border-color: rgba(16, 185, 129, 0.15);
+            --accent-cyan: #10b981;
+            --accent-blue: #059669;
+            --accent-emerald: #34d399;
+            --accent-purple: #f59e0b;
+            --glow-primary: rgba(16, 185, 129, 0.4);
+        }
+
+        /* Violet Aurora Theme */
+        body.theme-aurora {
+            --bg-dark: #0f0a1c;
+            --bg-card: rgba(26, 18, 48, 0.82);
+            --bg-card-hover: rgba(42, 29, 78, 0.9);
+            --border-color: rgba(139, 92, 246, 0.18);
+            --accent-cyan: #ec4899;
+            --accent-blue: #8b5cf6;
+            --accent-emerald: #06b6d4;
+            --accent-purple: #a855f7;
+            --glow-primary: rgba(236, 72, 153, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Header Navbar */
+        header {
+            height: 68px;
+            background: rgba(7, 10, 18, 0.88);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 1000;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 1.3rem;
+            box-shadow: 0 0 20px var(--glow-primary);
+            transition: transform 0.3s ease;
+        }
+
+        .brand:hover .brand-icon {
+            transform: rotate(15deg) scale(1.05);
+        }
+
+        .brand-text h1 {
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .developer-tag {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--accent-cyan);
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.7rem;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 14px;
+        }
+
+        .stat-badge {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            padding: 7px 14px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 0.82rem;
+            transition: all 0.2s;
+        }
+
+        .stat-badge i {
+            color: var(--accent-cyan);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-emerald);
+            box-shadow: 0 0 10px var(--accent-emerald);
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            color: #ffffff;
+            font-weight: 600;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px var(--glow-primary);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--glow-primary);
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            box-shadow: none;
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-cyan);
+            box-shadow: none;
+        }
+
+        /* Select / Theme Switcher */
+        .theme-select {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            outline: none;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        /* Main Workspace Container */
+        .main-container {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            height: calc(100vh - 68px);
+            position: relative;
+        }
+
+        /* Map Section */
+        #map-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background: var(--bg-dark);
+        }
+
+        /* Map Controls Floating Overlay */
+        .map-floating-overlay {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            z-index: 800;
+            display: flex;
+            gap: 10px;
+        }
+
+        .map-glass-card {
+            background: rgba(7, 10, 18, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+        }
+
+        .map-glass-card strong {
+            color: var(--accent-cyan);
+            font-weight: 700;
+        }
+
+        /* Leaflet Custom Styles */
+        .leaflet-container {
+            background-color: var(--bg-dark) !important;
+            font-family: 'Outfit', sans-serif !important;
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: rgba(15, 23, 42, 0.95) !important;
+            backdrop-filter: blur(12px);
+            color: var(--text-primary) !important;
+            border: 1px solid var(--border-color);
+            border-radius: 14px !important;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6) !important;
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.95) !important;
+        }
+
+        /* Sidebar Control Panel */
+        sidebar {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 500;
+        }
+
+        .sidebar-section {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Form Inputs */
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid var(--border-color);
+            padding: 9px 12px;
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--glow-primary);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* Device Cards List */
+        .device-card {
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .device-card:hover, .device-card.active {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-cyan);
+            transform: translateX(-4px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .device-id {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--accent-cyan);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .device-speed {
+            font-size: 0.78rem;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-emerald);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .device-details {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Data Table Log */
+        .table-wrapper {
+            max-height: 220px;
+            overflow-y: auto;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+        }
+
+        th {
+            background: rgba(0, 0, 0, 0.5);
+            color: var(--text-muted);
+            text-align: left;
+            padding: 9px 12px;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-primary);
+        }
+
+        /* Custom Pulse Marker */
+        .custom-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .marker-pin {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            border: 2px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 13px;
+            box-shadow: 0 0 20px var(--glow-primary);
+            transition: transform 0.2s;
+        }
+
+        .marker-pin:hover {
+            transform: scale(1.2);
+        }
+
+        /* Modal Overlay */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 520px;
+            max-width: 90%;
+            padding: 24px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            animation: modalFadeIn 0.3s ease;
+        }
+
+        @keyframes modalFadeIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h3 {
+            font-size: 1.2rem;
+            color: var(--accent-cyan);
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .close-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .tech-pill {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-cyan);
+            margin: 4px;
+            display: inline-block;
+        }
+
+        /* Toast Notifications */
+        #toast-container {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid var(--accent-cyan);
+            color: var(--text-primary);
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            animation: slideIn 0.3s forwards;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-satellite-dish"></i></div>
+            <div class="brand-text">
+                <h1>GeoPulse Intelligence</h1>
+                <p>Real-Time Telemetry & Fleet Tracking System <span class="developer-tag">By Priya</span></p>
+            </div>
+        </div>
+
+        <div class="header-stats">
+            <div class="stat-badge">
+                <div class="pulse-dot"></div>
+                <span>Status: <strong style="color:var(--accent-emerald);">System Active</strong></span>
+            </div>
+            <div class="stat-badge">
+                <i class="fa-solid fa-truck-fast"></i>
+                <span>Active Assets: <strong id="stat-devices">0</strong></span>
+            </div>
+            <div class="stat-badge">
+                <i class="fa-solid fa-route"></i>
+                <span>Pings Captured: <strong id="stat-pings">0</strong></span>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <!-- Dynamic Theme Selector -->
+            <select class="theme-select" id="theme-selector" onchange="changeTheme(this.value)">
+                <option value="default">🌌 Midnight Cyber</option>
+                <option value="tactical">⚡ Tactical Emerald</option>
+                <option value="aurora">💎 Violet Aurora</option>
+            </select>
+
+            <button class="btn btn-outline" onclick="openTechStackModal()">
+                <i class="fa-solid fa-code"></i> Tech Stack
+            </button>
+
+            <button class="btn" id="btn-simulate-live" onclick="toggleAutoSimulation()">
+                <i class="fa-solid fa-play"></i> <span id="sim-btn-text">Start Telemetry Simulation</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="main-container">
+        <!-- Interactive Map -->
+        <div id="map-wrapper">
+            <div class="map-floating-overlay">
+                <div class="map-glass-card">
+                    <i class="fa-solid fa-crosshairs" style="color:var(--accent-cyan);"></i>
+                    <span>Map View: <strong id="map-center-text">Pune, India (18.5204, 73.8567)</strong></span>
+                </div>
+                <div class="map-glass-card">
+                    <i class="fa-solid fa-layer-group" style="color:var(--accent-emerald);"></i>
+                    <span>Live Tracking Layer: <strong>Active</strong></span>
+                </div>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <!-- Sidebar Panel -->
+        <sidebar>
+            <!-- Telemetry Transmitter Form -->
+            <div class="sidebar-section">
+                <div class="section-title">
+                    <span><i class="fa-solid fa-satellite" style="color:var(--accent-cyan);"></i> Broadcast GPS Telemetry</span>
+                </div>
+                <form id="ping-form" onsubmit="handleFormSubmit(event)">
+                    <div class="form-group">
+                        <label class="form-label">Asset / Vehicle ID</label>
+                        <select id="input-device" class="form-control">
+                            <option value="Vehicle-Alpha">Vehicle-Alpha (Delivery Transporter)</option>
+                            <option value="Drone-X1">Drone-X1 (Aerial Cargo)</option>
+                            <option value="Ambulance-03">Ambulance-03 (Emergency Responder)</option>
+                            <option value="Fleet-Runner">Fleet-Runner (Express Dispatch)</option>
+                        </select>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Latitude</label>
+                            <input type="text" id="input-lat" class="form-control" value="18.5204" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Longitude</label>
+                            <input type="text" id="input-long" class="form-control" value="73.8567" required>
+                        </div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Speed (km/h)</label>
+                            <input type="text" id="input-speed" class="form-control" value="48.5">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Accuracy (m)</label>
+                            <input type="text" id="input-accuracy" class="form-control" value="2.8">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn" style="width: 100%; justify-content: center; margin-top: 6px;">
+                        <i class="fa-solid fa-paper-plane"></i> Transmit Telemetry Signal
+                    </button>
+                </form>
+            </div>
+
+            <!-- Active Fleet Cards -->
+            <div class="sidebar-section">
+                <div class="section-title">
+                    <span><i class="fa-solid fa-truck-monster" style="color:var(--accent-purple);"></i> Active Asset Fleet</span>
+                </div>
+                <div id="devices-container">
+                    <p style="font-size:0.8rem; color:var(--text-muted); text-align:center; padding:12px;">
+                        No active assets broadcasting. Use the form above or click "Start Telemetry Simulation".
+                    </p>
+                </div>
+            </div>
+
+            <!-- Telemetry Log Table -->
+            <div class="sidebar-section" style="flex:1;">
+                <div class="section-title">
+                    <span><i class="fa-solid fa-clock-rotate-left" style="color:var(--accent-pink);"></i> Telemetry Feed Log</span>
+                    <button class="btn btn-outline" style="padding:3px 8px; font-size:0.7rem;" onclick="exportDataCSV()">
+                        <i class="fa-solid fa-download"></i> Export CSV
+                    </button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Asset ID</th>
+                                <th>Lat / Long</th>
+                                <th>Speed</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logs-table-body">
+                            <tr>
+                                <td colspan="3" style="text-align:center; color:var(--text-muted);">Awaiting telemetry signals...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </sidebar>
+    </div>
+
+    <!-- Tech Stack Info Modal -->
+    <div class="modal-backdrop" id="tech-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-cubes"></i> GeoPulse System Architecture</h3>
+                <button class="close-btn" onclick="closeTechStackModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:14px; line-height:1.5;">
+                GeoPulse is a high-performance live GPS tracking & fleet management platform developed as a full-stack location intelligence solution.
+            </p>
+            <div style="margin-bottom:16px;">
+                <h4 style="font-size:0.85rem; color:var(--text-muted); margin-bottom:8px;">TECHNOLOGY STACK:</h4>
+                <span class="tech-pill">Django 6.0</span>
+                <span class="tech-pill">Django REST Framework</span>
+                <span class="tech-pill">SQLite 3</span>
+                <span class="tech-pill">Leaflet.js Mapping Engine</span>
+                <span class="tech-pill">CartoDB Dark Tiles</span>
+                <span class="tech-pill">FontAwesome 6</span>
+                <span class="tech-pill">ES6 JavaScript</span>
+                <span class="tech-pill">Glassmorphism Design Tokens</span>
+            </div>
+            <div style="text-align:right;">
+                <button class="btn" onclick="closeTechStackModal()">Close System Overview</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // Global State Variables
+        let map;
+        let deviceMarkers = {};
+        let devicePolylines = {};
+        let devicePaths = {};
+        let isSimulating = false;
+        let simulationInterval = null;
+
+        // Colors for different assets
+        const assetColors = {
+            'Vehicle-Alpha': '#00f2fe',
+            'Drone-X1': '#ec4899',
+            'Ambulance-03': '#ef4444',
+            'Fleet-Runner': '#10b981'
+        };
+
+        // Initialize Map & Application
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            fetchLocationData();
+            setInterval(fetchLocationData, 3000);
+        });
+
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView([18.5204, 73.8567], 13);
+
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            // Dark CartoDB Map Tiles
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Map click listener to auto-populate form lat/long
+            map.on('click', (e) => {
+                document.getElementById('input-lat').value = e.latlng.lat.toFixed(6);
+                document.getElementById('input-long').value = e.latlng.lng.toFixed(6);
+                document.getElementById('map-center-text').innerText = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+                showToast(`Target set to coordinates: ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`);
+            });
+        }
+
+        // Switch Theme Dynamically
+        function changeTheme(themeName) {
+            document.body.className = '';
+            if (themeName !== 'default') {
+                document.body.classList.add(`theme-${themeName}`);
+            }
+            showToast(`Applied Theme: ${themeName.toUpperCase()}`);
+        }
+
+        // Fetch Location Data from API
+        async function fetchLocationData() {
+            try {
+                const response = await fetch('/api/v1/location/');
+                if (!response.ok) throw new Error('API fetch error');
+                const data = await response.json();
+                const results = data.results || data;
+
+                updateDashboardUI(results);
+            } catch (err) {
+                console.error('Error fetching location feed:', err);
+            }
+        }
+
+        // Update Dashboard Elements
+        function updateDashboardUI(pings) {
+            document.getElementById('stat-pings').innerText = pings.length;
+
+            const devicesMap = {};
+            const logsBody = document.getElementById('logs-table-body');
+            
+            if (pings.length > 0) {
+                logsBody.innerHTML = '';
+            }
+
+            const sortedPings = [...pings].reverse();
+
+            sortedPings.forEach(ping => {
+                const devId = ping.deviceID || 'Unknown-Asset';
+                const lat = parseFloat(ping.lat);
+                const lng = parseFloat(ping.long);
+                const speed = ping.speed || '0';
+
+                if (isNaN(lat) || isNaN(lng)) return;
+
+                if (!devicePaths[devId]) devicePaths[devId] = [];
+                devicePaths[devId].push([lat, lng]);
+
+                devicesMap[devId] = ping;
+
+                if (logsBody.children.length < 15) {
+                    const row = document.createElement('tr');
+                    row.style.cursor = 'pointer';
+                    row.onclick = () => focusDeviceOnMap(lat, lng);
+                    row.innerHTML = `
+                        <td style="color:${assetColors[devId] || 'var(--accent-cyan)'}; font-weight:700;">${devId}</td>
+                        <td>${lat.toFixed(4)}, ${lng.toFixed(4)}</td>
+                        <td><span style="color:var(--accent-emerald); font-weight:600;">${speed} km/h</span></td>
+                    `;
+                    logsBody.insertBefore(row, logsBody.firstChild);
+                }
+            });
+
+            const uniqueDeviceIds = Object.keys(devicesMap);
+            document.getElementById('stat-devices').innerText = uniqueDeviceIds.length;
+
+            renderDeviceCards(devicesMap);
+            renderMapMarkers(devicesMap);
+        }
+
+        // Render Active Fleet Cards
+        function renderDeviceCards(devicesMap) {
+            const container = document.getElementById('devices-container');
+            const keys = Object.keys(devicesMap);
+
+            if (keys.length === 0) return;
+
+            container.innerHTML = '';
+            keys.forEach(devId => {
+                const ping = devicesMap[devId];
+                const card = document.createElement('div');
+                card.className = 'device-card';
+                card.onclick = () => focusDeviceOnMap(parseFloat(ping.lat), parseFloat(ping.long));
+
+                const color = assetColors[devId] || 'var(--accent-cyan)';
+
+                card.innerHTML = `
+                    <div class="device-header">
+                        <div class="device-id" style="color:${color};"><i class="fa-solid fa-location-arrow"></i> ${devId}</div>
+                        <div class="device-speed">${ping.speed || 0} km/h</div>
+                    </div>
+                    <div class="device-details">
+                        <span>Lat: ${parseFloat(ping.lat).toFixed(4)} | Lng: ${parseFloat(ping.long).toFixed(4)}</span>
+                        <span>Acc: ${ping.accuracy || 0}m</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Render Markers & Trails on Map
+        function renderMapMarkers(devicesMap) {
+            Object.keys(devicesMap).forEach(devId => {
+                const ping = devicesMap[devId];
+                const lat = parseFloat(ping.lat);
+                const lng = parseFloat(ping.long);
+                const color = assetColors[devId] || '#06b6d4';
+
+                const customIcon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div class="marker-pin" style="background:${color};"><i class="fa-solid fa-crosshairs"></i></div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const popupContent = `
+                    <div style="font-size:0.85rem; padding:4px;">
+                        <h4 style="color:${color}; margin-bottom:6px; font-weight:800;"><i class="fa-solid fa-satellite"></i> ${devId}</h4>
+                        <p style="margin:3px 0;"><strong>Velocity:</strong> ${ping.speed || 0} km/h</p>
+                        <p style="margin:3px 0;"><strong>GPS Accuracy:</strong> ${ping.accuracy || 0} meters</p>
+                        <p style="margin:3px 0; color:var(--text-muted); font-size:0.75rem;">Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}</p>
+                    </div>
+                `;
+
+                if (deviceMarkers[devId]) {
+                    deviceMarkers[devId].setLatLng([lat, lng]).setPopupContent(popupContent);
+                } else {
+                    deviceMarkers[devId] = L.marker([lat, lng], { icon: customIcon })
+                        .addTo(map)
+                        .bindPopup(popupContent);
+                }
+
+                if (devicePaths[devId] && devicePaths[devId].length > 1) {
+                    if (devicePolylines[devId]) {
+                        devicePolylines[devId].setLatLngs(devicePaths[devId]);
+                    } else {
+                        devicePolylines[devId] = L.polyline(devicePaths[devId], {
+                            color: color,
+                            weight: 4,
+                            opacity: 0.85,
+                            dashArray: '6, 6'
+                        }).addTo(map);
+                    }
+                }
+            });
+        }
+
+        function focusDeviceOnMap(lat, lng) {
+            map.flyTo([lat, lng], 15, { animate: true, duration: 1.2 });
+        }
+
+        // Handle Telemetry Ping Form Submission
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            const payload = {
+                deviceID: document.getElementById('input-device').value,
+                lat: document.getElementById('input-lat').value,
+                long: document.getElementById('input-long').value,
+                speed: document.getElementById('input-speed').value,
+                accuracy: document.getElementById('input-accuracy').value,
+                timestamp: Math.floor(Date.now() / 1000).toString()
+            };
+
+            try {
+                const response = await fetch('/api/v1/location/location/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    showToast(`Telemetry signal transmitted for ${payload.deviceID}`);
+                    fetchLocationData();
+                    focusDeviceOnMap(parseFloat(payload.lat), parseFloat(payload.long));
+                } else {
+                    showToast('Failed to transmit telemetry ping', 'error');
+                }
+            } catch (err) {
+                showToast('Backend connection error', 'error');
+            }
+        }
+
+        // Toggle Live Multi-Asset Telemetry Simulator
+        function toggleAutoSimulation() {
+            const btnText = document.getElementById('sim-btn-text');
+            const btn = document.getElementById('btn-simulate-live');
+
+            if (isSimulating) {
+                clearInterval(simulationInterval);
+                isSimulating = false;
+                btnText.innerText = 'Start Telemetry Simulation';
+                btn.style.background = 'linear-gradient(135deg, var(--accent-blue), var(--accent-cyan))';
+                showToast('Telemetry Simulation Paused');
+            } else {
+                isSimulating = true;
+                btnText.innerText = 'Stop Telemetry Simulation';
+                btn.style.background = 'linear-gradient(135deg, #ef4444, #f97316)';
+                showToast('Multi-Asset Simulation Active');
+
+                const assets = [
+                    { id: 'Vehicle-Alpha', lat: 18.5204, lng: 73.8567 },
+                    { id: 'Drone-X1', lat: 18.5300, lng: 73.8400 },
+                    { id: 'Ambulance-03', lat: 18.5100, lng: 73.8700 }
+                ];
+
+                simulationInterval = setInterval(async () => {
+                    const activeAsset = assets[Math.floor(Math.random() * assets.length)];
+                    activeAsset.lat += (Math.random() - 0.45) * 0.003;
+                    activeAsset.lng += (Math.random() - 0.45) * 0.003;
+
+                    const simPayload = {
+                        deviceID: activeAsset.id,
+                        lat: activeAsset.lat.toFixed(6),
+                        long: activeAsset.lng.toFixed(6),
+                        speed: (25 + Math.random() * 50).toFixed(1),
+                        accuracy: (1.5 + Math.random() * 2.5).toFixed(1),
+                        timestamp: Math.floor(Date.now() / 1000).toString()
+                    };
+
+                    await fetch('/api/v1/location/location/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(simPayload)
+                    });
+
+                    fetchLocationData();
+                }, 2000);
+            }
+        }
+
+        // Export Data as CSV
+        async function exportDataCSV() {
+            try {
+                const response = await fetch('/api/v1/location/');
+                const data = await response.json();
+                const pings = data.results || data;
+
+                if (pings.length === 0) {
+                    showToast('No telemetry data available for export', 'error');
+                    return;
+                }
+
+                let csvContent = 'data:text/csv;charset=utf-8,deviceID,lat,long,speed,accuracy,timestamp\n';
+                pings.forEach(p => {
+                    csvContent += `${p.deviceID},${p.lat},${p.long},${p.speed},${p.accuracy},${p.timestamp}\n`;
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement('a');
+                link.setAttribute('href', encodedUri);
+                link.setAttribute('download', `GeoPulse_Telemetry_Export.csv`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('Exported telemetry log to CSV file');
+            } catch (err) {
+                showToast('Failed to export CSV', 'error');
+            }
+        }
+
+        // Modal Open / Close Functions
+        function openTechStackModal() {
+            document.getElementById('tech-modal').style.display = 'flex';
+        }
+
+        function closeTechStackModal() {
+            document.getElementById('tech-modal').style.display = 'none';
+        }
+
+        // Show Toast Notification
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.style.borderColor = type === 'error' ? '#ef4444' : 'var(--accent-cyan)';
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-check'}" style="color:${type === 'error' ? '#ef4444' : 'var(--accent-cyan)'}"></i> ${msg}`;
+            
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

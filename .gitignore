@@ -1,0 +1,25 @@
+# Environment & Security
+.env
+.env.local
+*.log
+llt.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+
+# Django & DB
+db.sqlite3
+db.sqlite3-journal
+
+# IDEs & System
+.vscode/
+.idea/
+.DS_Store
+*~
