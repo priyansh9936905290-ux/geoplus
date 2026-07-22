@@ -23,6 +23,11 @@ SECRET_KEY = '(%q41+vc)jml1r9-connhnd9c!w3(b0on*k9kib56l*ha8!%e7'
 DEBUG = True
 
 ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.onrender.com',
+    'http://localhost:8000',
+    'http://127.0.0.1:8000',
+]
 
 
 # Application definition

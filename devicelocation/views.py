@@ -4,16 +4,18 @@ import time
 from rest_framework import generics
 from rest_framework import status
 from rest_framework.response import Response
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
 from devicelocation.models import DeviceLocation
 from .serializer import DeviceLocationListSerializer, DeviceLocationSerializer
 
 
-# Create your views here.
 class DeviceLocationListAPIView(generics.ListAPIView):
     queryset = DeviceLocation.objects.all()
     serializer_class = DeviceLocationListSerializer
 
 
+@method_decorator(csrf_exempt, name='dispatch')
 class DeviceLocationCreateAPIView(generics.CreateAPIView):
     queryset = DeviceLocation.objects.all()
     serializer_class = DeviceLocationSerializer
