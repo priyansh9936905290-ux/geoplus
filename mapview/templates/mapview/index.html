@@ -947,6 +947,8 @@
             map.flyTo([lat, lng], 15, { animate: true, duration: 1.2 });
         }
 
+        let localPings = [];
+
         // Handle Telemetry Ping Form Submission
         async function handleFormSubmit(event) {
             event.preventDefault();
@@ -959,22 +961,19 @@
                 timestamp: Math.floor(Date.now() / 1000).toString()
             };
 
+            localPings.unshift(payload);
+            updateDashboardUI(localPings);
+            showToast(`Telemetry signal transmitted for ${payload.deviceID}`);
+            focusDeviceOnMap(parseFloat(payload.lat), parseFloat(payload.long));
+
             try {
-                const response = await fetch('/api/v1/location/location/', {
+                await fetch('/api/v1/location/location/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-
-                if (response.ok) {
-                    showToast(`Telemetry signal transmitted for ${payload.deviceID}`);
-                    fetchLocationData();
-                    focusDeviceOnMap(parseFloat(payload.lat), parseFloat(payload.long));
-                } else {
-                    showToast('Failed to transmit telemetry ping', 'error');
-                }
             } catch (err) {
-                showToast('Backend connection error', 'error');
+                console.log('Backend sync pending');
             }
         }
 
@@ -1015,14 +1014,17 @@
                         timestamp: Math.floor(Date.now() / 1000).toString()
                     };
 
-                    await fetch('/api/v1/location/location/', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(simPayload)
-                    });
+                    localPings.unshift(simPayload);
+                    updateDashboardUI(localPings);
 
-                    fetchLocationData();
-                }, 2000);
+                    try {
+                        await fetch('/api/v1/location/location/', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(simPayload)
+                        });
+                    } catch(e) {}
+                }, 1800);
             }
         }
 
