@@ -806,39 +806,50 @@
             showToast(`Applied Theme: ${themeName.toUpperCase()}`);
         }
 
+        let livePingsMap = new Map();
+
         // Fetch Location Data from API
         async function fetchLocationData() {
             try {
                 const response = await fetch('/api/v1/location/');
-                if (!response.ok) throw new Error('API fetch error');
+                if (!response.ok) return;
                 const data = await response.json();
                 const results = data.results || data;
 
-                updateDashboardUI(results);
+                results.forEach(ping => {
+                    const key = `${ping.deviceID}_${ping.timestamp}_${ping.lat}_${ping.long}`;
+                    livePingsMap.set(key, ping);
+                });
+
+                renderMasterTelemetry();
             } catch (err) {
-                console.error('Error fetching location feed:', err);
+                console.log('Telemetry fetch sync');
             }
         }
 
-        // Update Dashboard Elements
-        function updateDashboardUI(pings) {
-            document.getElementById('stat-pings').innerText = pings.length;
+        function recordNewPing(ping) {
+            const key = `${ping.deviceID}_${ping.timestamp}_${ping.lat}_${ping.long}`;
+            livePingsMap.set(key, ping);
+            renderMasterTelemetry();
+        }
 
-            const devicesMap = {};
-            const logsBody = document.getElementById('logs-table-body');
+        // Render Master Telemetry Frame
+        function renderMasterTelemetry() {
+            const allPings = Array.from(livePingsMap.values());
             
-            if (pings.length > 0) {
-                logsBody.innerHTML = '';
-            }
+            // Sort chronologically by integer timestamp
+            allPings.sort((a, b) => parseInt(a.timestamp || 0) - parseInt(b.timestamp || 0));
+
+            document.getElementById('stat-pings').innerText = allPings.length;
 
             const freshPaths = {};
-            const sortedPings = [...pings].reverse();
+            const latestDevicePings = {};
+            const logsTable = [];
 
-            sortedPings.forEach(ping => {
+            allPings.forEach(ping => {
                 const devId = ping.deviceID || 'Unknown-Asset';
                 const lat = parseFloat(ping.lat);
                 const lng = parseFloat(ping.long);
-                const speed = ping.speed || '0';
 
                 if (isNaN(lat) || isNaN(lng)) return;
 
@@ -847,32 +858,43 @@
                 if (pathArr.length === 0 || pathArr[pathArr.length - 1][0] !== lat || pathArr[pathArr.length - 1][1] !== lng) {
                     pathArr.push([lat, lng]);
                 }
+                if (pathArr.length > 25) pathArr.shift();
 
-                // Keep last 30 points per asset for ultra-smooth rendering
-                if (pathArr.length > 30) pathArr.shift();
-
-                devicesMap[devId] = ping;
-
-                if (logsBody.children.length < 15) {
-                    const row = document.createElement('tr');
-                    row.style.cursor = 'pointer';
-                    row.onclick = () => focusDeviceOnMap(lat, lng);
-                    row.innerHTML = `
-                        <td style="color:${assetColors[devId] || 'var(--accent-cyan)'}; font-weight:700;">${devId}</td>
-                        <td>${lat.toFixed(4)}, ${lng.toFixed(4)}</td>
-                        <td><span style="color:var(--accent-emerald); font-weight:600;">${speed} km/h</span></td>
-                    `;
-                    logsBody.insertBefore(row, logsBody.firstChild);
-                }
+                latestDevicePings[devId] = ping;
+                logsTable.unshift(ping);
             });
 
             devicePaths = freshPaths;
 
-            const uniqueDeviceIds = Object.keys(devicesMap);
+            const uniqueDeviceIds = Object.keys(latestDevicePings);
             document.getElementById('stat-devices').innerText = uniqueDeviceIds.length;
 
-            renderDeviceCards(devicesMap);
-            renderMapMarkers(devicesMap);
+            renderLogsTable(logsTable.slice(0, 15));
+            renderDeviceCards(latestDevicePings);
+            renderMapMarkers(latestDevicePings);
+        }
+
+        function renderLogsTable(pings) {
+            const logsBody = document.getElementById('logs-table-body');
+            if (!logsBody) return;
+            if (pings.length > 0) logsBody.innerHTML = '';
+            
+            pings.forEach(ping => {
+                const devId = ping.deviceID || 'Unknown-Asset';
+                const lat = parseFloat(ping.lat);
+                const lng = parseFloat(ping.long);
+                const speed = ping.speed || '0';
+                
+                const row = document.createElement('tr');
+                row.style.cursor = 'pointer';
+                row.onclick = () => focusDeviceOnMap(lat, lng);
+                row.innerHTML = `
+                    <td style="color:${assetColors[devId] || 'var(--accent-cyan)'}; font-weight:700;">${devId}</td>
+                    <td>${lat.toFixed(4)}, ${lng.toFixed(4)}</td>
+                    <td><span style="color:var(--accent-emerald); font-weight:600;">${speed} km/h</span></td>
+                `;
+                logsBody.appendChild(row);
+            });
         }
 
         // Render Active Fleet Cards
@@ -956,8 +978,6 @@
             map.flyTo([lat, lng], 15, { animate: true, duration: 1.2 });
         }
 
-        let localPings = [];
-
         // Handle Telemetry Ping Form Submission
         async function handleFormSubmit(event) {
             event.preventDefault();
@@ -970,8 +990,7 @@
                 timestamp: Math.floor(Date.now() / 1000).toString()
             };
 
-            localPings.unshift(payload);
-            updateDashboardUI(localPings);
+            recordNewPing(payload);
             showToast(`Telemetry signal transmitted for ${payload.deviceID}`);
             focusDeviceOnMap(parseFloat(payload.lat), parseFloat(payload.long));
 
@@ -1004,27 +1023,29 @@
                 showToast('Multi-Asset Simulation Active');
 
                 const assets = [
-                    { id: 'Vehicle-Alpha', lat: 18.5204, lng: 73.8567 },
-                    { id: 'Drone-X1', lat: 18.5300, lng: 73.8400 },
-                    { id: 'Ambulance-03', lat: 18.5100, lng: 73.8700 }
+                    { id: 'Vehicle-Alpha', lat: 18.5204, lng: 73.8567, stepLat: 0.0004, stepLng: 0.0005 },
+                    { id: 'Drone-X1', lat: 18.5300, lng: 73.8400, stepLat: -0.0005, stepLng: 0.0003 },
+                    { id: 'Ambulance-03', lat: 18.5100, lng: 73.8700, stepLat: 0.0003, stepLng: -0.0004 }
                 ];
 
+                let timeCounter = Math.floor(Date.now() / 1000);
+
                 simulationInterval = setInterval(async () => {
+                    timeCounter += 2;
                     const activeAsset = assets[Math.floor(Math.random() * assets.length)];
-                    activeAsset.lat += (Math.random() - 0.45) * 0.003;
-                    activeAsset.lng += (Math.random() - 0.45) * 0.003;
+                    activeAsset.lat += activeAsset.stepLat + (Math.random() - 0.5) * 0.0001;
+                    activeAsset.lng += activeAsset.stepLng + (Math.random() - 0.5) * 0.0001;
 
                     const simPayload = {
                         deviceID: activeAsset.id,
                         lat: activeAsset.lat.toFixed(6),
                         long: activeAsset.lng.toFixed(6),
-                        speed: (25 + Math.random() * 50).toFixed(1),
-                        accuracy: (1.5 + Math.random() * 2.5).toFixed(1),
-                        timestamp: Math.floor(Date.now() / 1000).toString()
+                        speed: (30 + Math.random() * 35).toFixed(1),
+                        accuracy: (1.5 + Math.random() * 2.0).toFixed(1),
+                        timestamp: timeCounter.toString()
                     };
 
-                    localPings.unshift(simPayload);
-                    updateDashboardUI(localPings);
+                    recordNewPing(simPayload);
 
                     try {
                         await fetch('/api/v1/location/location/', {
@@ -1033,7 +1054,7 @@
                             body: JSON.stringify(simPayload)
                         });
                     } catch(e) {}
-                }, 1800);
+                }, 1600);
             }
         }
 
