@@ -831,6 +831,7 @@
                 logsBody.innerHTML = '';
             }
 
+            const freshPaths = {};
             const sortedPings = [...pings].reverse();
 
             sortedPings.forEach(ping => {
@@ -841,8 +842,14 @@
 
                 if (isNaN(lat) || isNaN(lng)) return;
 
-                if (!devicePaths[devId]) devicePaths[devId] = [];
-                devicePaths[devId].push([lat, lng]);
+                if (!freshPaths[devId]) freshPaths[devId] = [];
+                const pathArr = freshPaths[devId];
+                if (pathArr.length === 0 || pathArr[pathArr.length - 1][0] !== lat || pathArr[pathArr.length - 1][1] !== lng) {
+                    pathArr.push([lat, lng]);
+                }
+
+                // Keep last 30 points per asset for ultra-smooth rendering
+                if (pathArr.length > 30) pathArr.shift();
 
                 devicesMap[devId] = ping;
 
@@ -858,6 +865,8 @@
                     logsBody.insertBefore(row, logsBody.firstChild);
                 }
             });
+
+            devicePaths = freshPaths;
 
             const uniqueDeviceIds = Object.keys(devicesMap);
             document.getElementById('stat-devices').innerText = uniqueDeviceIds.length;
