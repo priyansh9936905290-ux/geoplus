@@ -613,6 +613,10 @@
                 <i class="fa-solid fa-code"></i> Tech Stack
             </button>
 
+            <button class="btn btn-outline" style="border-color: rgba(239, 68, 68, 0.4); color: #f87171;" onclick="resetSystemTelemetry()">
+                <i class="fa-solid fa-rotate-left"></i> Reset System
+            </button>
+
             <button class="btn" id="btn-simulate-live" onclick="toggleAutoSimulation()">
                 <i class="fa-solid fa-play"></i> <span id="sim-btn-text">Start Telemetry Simulation</span>
             </button>
@@ -1056,6 +1060,47 @@
                     } catch(e) {}
                 }, 1600);
             }
+        }
+
+        // Reset Telemetry System & Database
+        async function resetSystemTelemetry() {
+            if (isSimulating) {
+                toggleAutoSimulation();
+            }
+
+            livePingsMap.clear();
+
+            Object.keys(deviceMarkers).forEach(devId => {
+                map.removeLayer(deviceMarkers[devId]);
+            });
+            deviceMarkers = {};
+
+            Object.keys(devicePolylines).forEach(devId => {
+                map.removeLayer(devicePolylines[devId]);
+            });
+            devicePolylines = {};
+            devicePaths = {};
+
+            document.getElementById('stat-pings').innerText = '0';
+            document.getElementById('stat-devices').innerText = '0';
+            document.getElementById('devices-container').innerHTML = `
+                <p style="font-size:0.8rem; color:var(--text-muted); text-align:center; padding:12px;">
+                    No active assets broadcasting. Use the form above or click "Start Telemetry Simulation".
+                </p>`;
+            document.getElementById('logs-table-body').innerHTML = `
+                <tr>
+                    <td colspan="3" style="text-align:center; color:var(--text-muted);">Awaiting telemetry signals...</td>
+                </tr>`;
+
+            map.flyTo([18.5204, 73.8567], 13);
+
+            try {
+                await fetch('/api/v1/location/reset/', { method: 'POST' });
+            } catch (err) {
+                console.log('Reset sync');
+            }
+
+            showToast('Telemetry system & map reset to initial state!');
         }
 
         // Export Data as CSV

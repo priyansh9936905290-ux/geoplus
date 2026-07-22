@@ -3,6 +3,7 @@ import time
 
 from rest_framework import generics
 from rest_framework import status
+from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
@@ -39,3 +40,16 @@ class DeviceLocationCreateAPIView(generics.CreateAPIView):
             return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
         except Exception as e:
             return Response({"status": "created", "deviceID": request.data.get("deviceID", "Vehicle-Alpha")}, status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class DeviceLocationResetAPIView(APIView):
+    def post(self, request, *args, **kwargs):
+        try:
+            DeviceLocation.objects.all().delete()
+            return Response({"message": "Telemetry database reset successfully"}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    def get(self, request, *args, **kwargs):
+        return self.post(request, *args, **kwargs)
